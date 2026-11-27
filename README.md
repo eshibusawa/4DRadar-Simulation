@@ -6,8 +6,10 @@
 Before working through the notebooks, we recommend reviewing the following supplemental material if you are new to the theoretical background of Direction of Arrival (DoA) estimation for Uniform Linear Arrays (ULA):
 * [Supplement: Theoretical Background of Direction of Arrival (DoA) Methods for ULA](./Python/00_theoretical_background_of_doa.ipynb)
   (Provides the fundamental theoretical derivations for common DoA methods, including Delay-and-Sum Beamforming (DSBF), FFT Beamforming (FFT-BF), and the high-resolution MUSIC algorithm, offering essential context for understanding how radar systems estimate the angles of incoming signals.)
+* [Supplement: Range and Velocity Measurement of FMCW Radar](./Python/00_fmcw_range_and_velocity.ipynb)
+  (Derives how the FMCW radar measures the range of an object as the frequency of the beat signal and its velocity as the phase difference between chirps, together with the resolutions and the maximum values of the range and the velocity.)
 
-This supplement is intended to provide foundational background, helping you understand the structure and objectives of each notebook more effectively.
+These supplements are intended to provide foundational background, helping you understand the structure and objectives of each notebook more effectively.
 
 ## Beam pattern of ULA
 <img src="./images/01_coordinate_system_of_ULA.svg" width="300" style="background-color: white;">
@@ -32,6 +34,15 @@ see more detail for [02_8ula_single_object](Python/02_8ula_single_object.ipynb).
 This notebook demonstrates DoA method of uniform rectangular array (URA).
 The FMCW-MIMO radar considered here is same as ULA simulation.
 see more detail for [03_16ura_single_object](Python/03_16ura_single_object.ipynb).
+
+## Spatial smoothing for coherent signals
+<img src="images/04_spatial_smoothing_forward.svg" height="200" style="background-color: white;">
+<img src="images/04_music_coherent_incoherent.png" height="200">
+<img src="images/04_music_forward_smoothing.png" height="200">
+
+This notebook demonstrates spatial smoothing for coherent signals in uniform linear array (ULA).
+Objects at the same range with the same radial velocity give coherent signals, and the MUSIC method fails; forward and forward/backward spatial smoothing recover the estimation.
+see more detail for [04_spatial_smoothing](Python/04_spatial_smoothing.ipynb).
 
 ## Radiation pattern of the patch antenna element
 <img src="images/05_patch_antenna4_polar.png" height="200" style="background-color: white;">

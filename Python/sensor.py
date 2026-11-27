@@ -30,15 +30,15 @@ class ULA:
         self.nr = nr
         self.d = d
 
-    def get_steering_vector(self, theta: float = 0) -> np.array:
+    def get_steering_vector(self, theta: float = 0) -> np.ndarray:
         ret = np.exp(2j * np.pi * self.d * np.arange(self.nr) * np.sin(theta))
         return ret
 
-    def get_steering_vector_matrix(self, theta: np.array) -> np.array:
+    def get_steering_vector_matrix(self, theta: np.ndarray) -> np.ndarray:
         ret = np.exp(2j * np.pi * self.d * np.arange(self.nr)[:,None] * np.sin(theta)[None,:])
         return ret
 
-    def get_beam_pattern(self, theta: float = 0, n_theta: int = 256) -> tuple[np.array, np.array]:
+    def get_beam_pattern(self, theta: float = 0, n_theta: int = 256) -> tuple[np.ndarray, np.ndarray]:
         angle_bins = self.get_angle_bins_full(n_theta)
         pdss = np.pi * self.d * (np.sin(angle_bins) - np.sin(theta))
         p = np.sin(self.nr * pdss) / np.sin(pdss) / self.nr
@@ -48,17 +48,17 @@ class ULA:
         return p_dB, angle_bins
 
     @staticmethod
-    def get_angle_bins(d: float, fft_size: int = 256) -> np.array:
+    def get_angle_bins(d: float, fft_size: int = 256) -> np.ndarray:
         radrange = np.arange(-np.pi, np.pi, 2 * np.pi / fft_size)
         ret = np.arcsin(radrange / 2 / np.pi / d)
         return ret
 
     @staticmethod
-    def get_angle_bins_full(fft_size: int = 256) -> np.array:
+    def get_angle_bins_full(fft_size: int = 256) -> np.ndarray:
         ret = np.arange(-np.pi/2, np.pi/2, np.pi / fft_size)
         return ret
 
-    def get_beam_pattern_fft(self, coefficient: np.array = 0, fft_size: int = 256) -> tuple[np.array, np.array]:
+    def get_beam_pattern_fft(self, coefficient: np.ndarray = 0, fft_size: int = 256) -> tuple[np.ndarray, np.ndarray]:
         C = np.fft.fftshift(np.fft.fft(coefficient, fft_size))
         C_dB = 20*np.log10(np.abs(C))
         C_dB -= np.max(C_dB)
@@ -71,14 +71,14 @@ class URA:
         self.nr = nr
         self.d = d
 
-    def get_steering_vector(self, theta_phi: tuple[float, float] = (0, 0)) -> np.array:
+    def get_steering_vector(self, theta_phi: tuple[float, float] = (0, 0)) -> np.ndarray:
         theta, phi = theta_phi[0], theta_phi[1]
         ret_el = np.exp(2j * np.pi * self.d * np.arange(self.nr[0]) * np.sin(theta))
         ret_az = np.exp(2j * np.pi * self.d * np.arange(self.nr[1]) * np.sin(phi) * np.cos(theta))
         ret = np.kron(ret_el, ret_az) # equal to ret_el[:,None] * ret_az[None, :]
         return ret
 
-    def get_steering_vector_matrix(self, theta_phi: tuple[np.array, np.array]) -> np.array:
+    def get_steering_vector_matrix(self, theta_phi: tuple[np.ndarray, np.ndarray]) -> np.ndarray:
         complex_type = np.complex64 if theta_phi[0].dtype == np.float32 else np.complex128
         ret = np.zeros((self.nr[0] * self.nr[1], theta_phi[0].shape[0] * theta_phi[1].shape[0]), dtype=complex_type)
         k = 0
@@ -88,7 +88,7 @@ class URA:
                 k += 1
         return ret
 
-    def get_beam_pattern_fft(self, coefficient: np.array = 0, fft_size: int = 256) -> tuple[np.array, np.array]:
+    def get_beam_pattern_fft(self, coefficient: np.ndarray = 0, fft_size: int = 256) -> tuple[np.ndarray, np.ndarray]:
         C = np.fft.fftshift(np.fft.fft2(coefficient, fft_size, axes=(-1, -2)), axes=(-1, -2))
         C_dB = 20*np.log10(np.abs(C))
         C_dB -= np.max(C_dB)
@@ -97,7 +97,7 @@ class URA:
         return C_dB, angle_bins
 
     @staticmethod
-    def get_angle_bins(d: float, fft_size: tuple[int, int] = (256, 256)) -> np.array:
+    def get_angle_bins(d: float, fft_size: tuple[int, int] = (256, 256)) -> np.ndarray:
         radrange_el = np.arange(-np.pi, np.pi, 2 * np.pi / fft_size[0])
         ret_el = np.arcsin(radrange_el / 2 / np.pi / d)
         radrange_az = radrange_el
@@ -110,15 +110,15 @@ class URA:
         return ret_el, ret_az
 
     @staticmethod
-    def get_angle_bins_full(fft_size: int = 256) -> np.array:
+    def get_angle_bins_full(fft_size: int = 256) -> np.ndarray:
         return URA.get_angle_bins(d=0.5, fft_size=fft_size)
 
     @staticmethod
-    def get_valid_angle_mask(angle_bins) -> np.array:
+    def get_valid_angle_mask(angle_bins) -> np.ndarray:
         return np.abs(angle_bins) <= (np.pi / 2)
 
     @staticmethod
-    def get_valid_angle_mask_theta_phi(theta_phi: tuple[np.array, np.array]) -> np.array:
+    def get_valid_angle_mask_theta_phi(theta_phi: tuple[np.ndarray, np.ndarray]) -> np.ndarray:
         cos_theta = np.cos(theta_phi[0])
         sin_phi = np.sin(theta_phi[1])
         angle_bins = sin_phi[None, :] / cos_theta[:,None]
@@ -172,7 +172,7 @@ class MIMOVirtualArray:
             self.steering_vector_matrix_func = lambda theta: self.la.get_steering_vector_matrix(theta)
             self.steering_vector_matrix_mask_theta_phi_func = None
         else:
-            type_str = 'xz uniform rectangular' if self.is_uniform else 'general xz planaer'
+            type_str = 'xz uniform rectangular' if self.is_uniform else 'general xz planar'
             print('the array seems {} array'.format(type_str))
             self.array_dimension = 2
             self.pa = URA(self.va_mask.shape, mc.d)
@@ -194,19 +194,19 @@ class MIMOVirtualArray:
     def get_array_dimension(self) -> int:
         return self.array_dimension
 
-    def get_fft_angle_bins(self, angle_fft_size) -> np.array:
+    def get_fft_angle_bins(self, angle_fft_size) -> np.ndarray:
         return self.angle_bins_func(angle_fft_size)
 
-    def get_valid_angle_mask(self, theta) -> np.array:
+    def get_valid_angle_mask(self, theta) -> np.ndarray:
         return self.valid_angle_mask_func(theta)
 
-    def get_steering_vector(self, theta) -> np.array:
+    def get_steering_vector(self, theta) -> np.ndarray:
         ret = self.steering_vector_func(theta)
         if not self.is_uniform:
             ret = ret[self.index_vec]
         return ret
 
-    def get_steering_vector_matrix(self, theta) -> np.array:
+    def get_steering_vector_matrix(self, theta) -> np.ndarray:
         ret = self.steering_vector_matrix_func(theta)
         if not self.is_uniform:
             ret = ret[self.index_vec]
@@ -215,7 +215,7 @@ class MIMOVirtualArray:
             ret = ret[:,np.reshape(mask, -1)], mask
         return ret
 
-    def get_signal(self, X: np.array) -> np.array:
+    def get_signal(self, X: np.ndarray) -> np.ndarray:
         if len(X.shape) == 2:
             vec_X = np.reshape(X, -1)
         else:
@@ -223,7 +223,7 @@ class MIMOVirtualArray:
         ret = np.squeeze(vec_X)
         return ret
 
-    def get_signal_padded(self, X: np.array) -> np.array:
+    def get_signal_padded(self, X: np.ndarray) -> np.ndarray:
         if len(X.shape) == 2:
             ret = np.zeros(self.va_mask.shape, dtype=X.dtype)
             vec_X = np.reshape(X, -1)

@@ -7,6 +7,7 @@ dependencies:
   - matplotlib
   - nbconvert
   - pip
+  - pytest
   - python=3.12.*
   - scipy
 prefix: /path/to/your/envs/4dradar-simulation

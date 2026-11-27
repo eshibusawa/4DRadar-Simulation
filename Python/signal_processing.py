@@ -1,5 +1,5 @@
 # This file is part of 4DRadar-Simulation.
-# Copyright (c) 2024, Eijiro Shibusawa <phd_kimberlite@yahoo.co.jp>
+# Copyright (c) 2024, 2026, Eijiro Shibusawa <phd_kimberlite@yahoo.co.jp>
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -46,7 +46,7 @@ class RangeDopplerFFT:
         return tuple(ret)
 
     @staticmethod
-    def get_range_bins(cc:ChirpConfiguration) -> np.array:
+    def get_range_bins(cc:ChirpConfiguration) -> np.ndarray:
         sz = RangeDopplerFFT.get_fft_size(cc.num_adc)
         if cc.num_adc == sz:
             ret = np.arange(0, cc.range_max, cc.range_resolution)
@@ -55,10 +55,10 @@ class RangeDopplerFFT:
         return ret
 
     @staticmethod
-    def get_velocity_bins(cc:ChirpConfiguration) -> np.array:
+    def get_velocity_bins(cc:ChirpConfiguration) -> np.ndarray:
         return np.linspace(-cc.doppler_max, cc.doppler_max, RangeDopplerFFT.get_fft_size(cc.num_chirps))
 
-    def get_2d_fft(self, data_cube:np.array) -> np.array:
+    def get_2d_fft(self, data_cube:np.ndarray) -> np.ndarray:
         szl = RangeDopplerFFT.get_fft_sizes(data_cube.shape[-2:])
         if self.use_2D_FFT:
             dfft = np.fft.fftshift(np.fft.fft2(data_cube, s=szl[::-1], axes=(-1, -2)), axes=-2)
@@ -70,7 +70,7 @@ class RangeDopplerFFT:
 
         return dfft
 
-    def get_1d_fft(self, data_cube:np.array) -> np.array:
+    def get_1d_fft(self, data_cube:np.ndarray) -> np.ndarray:
         sz = RangeDopplerFFT.get_fft_size(data_cube.shape[-1])
         rfft = np.fft.fft(data_cube, n=sz, axis=-1)
 
@@ -82,10 +82,10 @@ class BeamFormingDOA:
         self.array_dimension = mva.get_array_dimension()
         self.angle_bins = mva.get_fft_angle_bins(self.angle_fft_size)
 
-    def get_angle_bins(self) -> np.array:
+    def get_angle_bins(self) -> np.ndarray:
         return self.angle_bins
 
-    def get_angle_fft(self, X: np.array) -> np.array:
+    def get_angle_fft(self, X: np.ndarray) -> np.ndarray:
         if self.array_dimension == 1:
             ret = np.fft.fftshift(np.fft.fft(X, n=self.angle_fft_size, axis=-1), axes=-1)
         elif self.array_dimension == 2:
@@ -98,10 +98,10 @@ class MUSIC:
     def __init__(self, rank_estimator: Callable):
         self.rank_estimator = rank_estimator
 
-    def get_music_spetrum(self, Rxx: np.array, Atheta: np.array) -> np.array:
+    def get_music_spectrum(self, Rxx: np.ndarray, Atheta: np.ndarray) -> np.ndarray:
         ret = np.empty(Atheta.shape[1], dtype=Rxx.dtype)
-        w, V = np.linalg.eig(Rxx)
-        w = np.real(w)
+        w, V = np.linalg.eigh(Rxx) # Rxx is Hermitian; eigenvalues in ascending order
+        w, V = w[::-1], V[:,::-1] # descending order: the signal subspace comes first
         rank = self.rank_estimator(w)
         En = V[:,rank:]
 
@@ -109,4 +109,51 @@ class MUSIC:
             EnVs = np.dot(En.conj().T, Atheta[:,s])
             ret[s] = np.inner(Atheta[:,s].conj(), Atheta[:,s]) / np.inner(EnVs.conj(), EnVs)
 
+        return ret
+
+class SpatialSmoothing:
+    # [1] Y. Karasawa, Technical Report YK-050, 2020 (forward and forward/backward spatial smoothing)
+    def __init__(self, subarray_size: int, forward_backward: bool = False):
+        self.subarray_size = subarray_size
+        self.forward_backward = forward_backward
+
+    def get_num_subarrays(self, num_elements: int) -> int:
+        return num_elements - self.subarray_size + 1
+
+    def get_smoothed_covariance(self, Rxx: np.ndarray) -> np.ndarray:
+        K = self.subarray_size
+        P = self.get_num_subarrays(Rxx.shape[0])
+        if P < 1:
+            raise ValueError('subarray size exceeds the number of elements')
+        R = Rxx
+        if self.forward_backward:
+            J = np.eye(Rxx.shape[0])[::-1] # exchange matrix
+            R = (Rxx + J @ Rxx.conj() @ J) / 2 # Eqs. (19) and (20) in [1]
+        ret = np.zeros((K, K), dtype=Rxx.dtype)
+        for i in range(P):
+            ret += R[i:i+K, i:i+K] # covariance of the i-th subarray, Eq. (16) in [1]
+        ret /= P
+        return ret
+
+class KhatriRaoProductExtension:
+    # [2] S. Shirai, H. Yamada, and Y. Yamaguchi, IEICE Trans. Commun., vol. E96-B, no. 10, pp. 2475-2482, 2013
+    def __init__(self, positions: np.ndarray):
+        # positions: element positions in units of the element spacing d (integers)
+        self.positions = np.asarray(positions, dtype=np.int32)
+        lags = self.positions[:, None] - self.positions[None, :]
+        max_lag = np.max(lags)
+        self.virtual_positions = np.arange(-max_lag, max_lag + 1)
+        if not np.all(np.isin(self.virtual_positions, lags)):
+            raise ValueError('the difference coarray has holes')
+        self.lags = lags
+
+    def get_virtual_positions(self) -> np.ndarray:
+        return self.virtual_positions
+
+    def get_signal(self, Rxx: np.ndarray) -> np.ndarray:
+        # vec(Rxx) of Eq. (6) in [2] with the repeated elements averaged:
+        # Rxx[p, q] is the response of a virtual element at positions[p] - positions[q]
+        ret = np.empty(self.virtual_positions.shape[0], dtype=Rxx.dtype)
+        for k, lag in enumerate(self.virtual_positions):
+            ret[k] = np.mean(Rxx[self.lags == lag])
         return ret

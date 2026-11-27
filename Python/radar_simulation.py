@@ -48,7 +48,7 @@ class ChirpConfiguration:
         self.doppler_max = self.start_lambda / (self.chirp_duration * 1E-6) / 4
 
 class MIMOConfiguration:
-    def __init__(self, txl:np.array, rxl:np.array, lambda_m:float, d:float = 0.5):
+    def __init__(self, txl:np.ndarray, rxl:np.ndarray, lambda_m:float, d:float = 0.5):
         va = list()
         for k in range(txl.shape[0]):
             va.append([])
@@ -101,7 +101,7 @@ class TargetObject:
 
         return ret
 
-    def get_trajectries(self, ts:np.array) -> np.array:
+    def get_trajectories(self, ts:np.ndarray) -> np.ndarray:
         ret = self.loc + self.vel * (ts[None, :])
         return ret
 
@@ -110,14 +110,14 @@ class FMCWMIMORadar:
         self.cc = cc
         self.mc = mc
 
-    def get_timesteps_(self, num_frames: int) -> np.array:
+    def get_timesteps_(self, num_frames: int) -> np.ndarray:
         num_steps = self.cc.num_adc * self.cc.num_chirps * num_frames
         end_time = self.cc.chirp_duration * self.cc.num_chirps * num_frames * 1E-6 # [us] -> [s]
         ret = np.linspace(0, end_time, num_steps)
         ret = np.reshape(ret, (num_frames, self.cc.num_chirps, self.cc.num_adc))
         return ret
 
-    def get_delay_(self, trajectory: np.array) -> np.array:
+    def get_delay_(self, trajectory: np.ndarray) -> np.ndarray:
         ret = np.empty((self.mc.txl.shape[0], self.mc.rxl.shape[0], trajectory.shape[1]), dtype=trajectory.dtype)
         tx_0 = self.mc.d_m * self.mc.txl[0][:,None]
         outward = trajectory - tx_0
@@ -133,7 +133,7 @@ class FMCWMIMORadar:
                 ret[k, l, :] = tof0 + tof_kl
         return ret
 
-    def get_data_cube(self, num_frames: int, targets: list[TargetObject]) -> np.array:
+    def get_data_cube(self, num_frames: int, targets: list[TargetObject]) -> np.ndarray:
         num_adc = self.cc.num_adc
         num_chirp = self.cc.num_chirps
         num_tx = self.mc.txl.shape[0]
@@ -154,7 +154,7 @@ class FMCWMIMORadar:
         ct = ct[None, None, None, None, :]
         for tg in targets:
             # trajectory
-            traj = tg.get_trajectries(tsf)
+            traj = tg.get_trajectories(tsf)
             # delay
             d = self.get_delay_(traj)
             d = np.reshape(d, (num_tx, num_rx, num_frames, num_chirp, num_adc))
